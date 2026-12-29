@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Camera, ImagePlus, Lock, MapPin, Trash2, X } from 'lucide-react';
+import { Camera, ImagePlus, Lock, MapPin, Phone, Trash2, X } from 'lucide-react';
 import { compressImage } from '../utils/storage';
 
 export default function LandFormModal({ initialLand, userId, onClose, onSave }) {
@@ -7,6 +7,7 @@ export default function LandFormModal({ initialLand, userId, onClose, onSave }) 
 
   const [name, setName] = useState(initialLand?.name || '');
   const [address, setAddress] = useState(initialLand?.address || '');
+  const [contactNumber, setContactNumber] = useState(initialLand?.contactNumber || '');
   const [mapsLink, setMapsLink] = useState(initialLand?.mapsLink || '');
   const [area, setArea] = useState(initialLand?.area || '');
   const [status, setStatus] = useState(initialLand?.status || 'Available');
@@ -70,6 +71,7 @@ export default function LandFormModal({ initialLand, userId, onClose, onSave }) 
         userId,
         name: name.trim(),
         address: address.trim(),
+        contactNumber: contactNumber.trim(),
         mapsLink: mapsLink.trim(),
         area: area.trim(),
         status,
@@ -174,6 +176,24 @@ export default function LandFormModal({ initialLand, userId, onClose, onSave }) 
                 onChange={(e) => setAddress(e.target.value)}
                 required
               />
+            </div>
+
+            <div className="form-group">
+              <label className="form-label" htmlFor="land-contact">
+                <span>Contact Number</span>
+                <span className="form-hint">Included when sharing site details</span>
+              </label>
+              <div className="input-wrap">
+                <Phone size={15} className="input-icon" />
+                <input
+                  id="land-contact"
+                  type="tel"
+                  className="form-input with-icon"
+                  placeholder="e.g. +91 98765 43210"
+                  value={contactNumber}
+                  onChange={(e) => setContactNumber(e.target.value)}
+                />
+              </div>
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>

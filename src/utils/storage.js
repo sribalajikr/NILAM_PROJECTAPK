@@ -158,6 +158,7 @@ export async function getLandsForUser(userId) {
         userId,
         name: 'Aluva Riverside Plot',
         address: 'Plot 14, River View Road, Aluva East, Ernakulam, Kerala 683101',
+        contactNumber: '+91 98765 43210',
         mapsLink: 'https://maps.google.com/?q=Aluva+Kerala',
         area: '12 Cents',
         status: 'Available',

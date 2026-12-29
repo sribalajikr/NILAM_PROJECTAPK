@@ -6,6 +6,7 @@ import {
   Lock,
   MapPin,
   Pencil,
+  Phone,
   Share2,
   ShieldCheck,
   Trash2,
@@ -138,6 +139,28 @@ export default function LandDetailModal({
               </div>
             </div>
           </div>
+
+          {/* Contact Number */}
+          {land.contactNumber && (
+            <div className="detail-section">
+              <div className="detail-section-title">Contact Number</div>
+              <a
+                href={`tel:${land.contactNumber}`}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  fontSize: '0.96rem',
+                  fontWeight: 600,
+                  color: 'var(--primary)',
+                  textDecoration: 'none',
+                }}
+              >
+                <Phone size={17} />
+                <span>{land.contactNumber}</span>
+              </a>
+            </div>
+          )}
 
           {/* Landmark */}
           {(land.landmarkName || land.landmarkImage) && (

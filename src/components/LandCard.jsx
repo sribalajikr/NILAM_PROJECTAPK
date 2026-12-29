@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Eye, EyeOff, Image as ImageIcon, Lock, MapPin, Pencil, Share2, Star } from 'lucide-react';
+import { Eye, EyeOff, Image as ImageIcon, Lock, MapPin, Pencil, Phone, Share2, Star } from 'lucide-react';
 
 export default function LandCard({ land, globalHidePrices, onView, onEdit, onShare, onToggleStar }) {
   const [localReveal, setLocalReveal] = useState(false);
@@ -116,6 +116,25 @@ export default function LandCard({ land, globalHidePrices, onView, onEdit, onSha
             <MapPin size={15} />
             <span>{land.address}</span>
           </div>
+
+          {land.contactNumber && (
+            <a
+              href={`tel:${land.contactNumber}`}
+              onClick={(e) => e.stopPropagation()}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                fontSize: '0.83rem',
+                fontWeight: 600,
+                color: 'var(--primary)',
+                textDecoration: 'none',
+              }}
+            >
+              <Phone size={14} />
+              <span>{land.contactNumber}</span>
+            </a>
+          )}
 
           {land.landmarkName && !land.landmarkImage && (
             <div style={{ fontSize: '0.8rem', color: 'var(--accent-hover)', fontWeight: 600 }}>
