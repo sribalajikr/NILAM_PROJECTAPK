@@ -1,0 +1,16 @@
+{
+  "name": "Nilam — Land Vault & Sharing",
+  "short_name": "Nilam",
+  "description": "Store land details, photos, landmarks, private pricing, and share site details instantly.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F7F8FC",
+  "theme_color": "#312E81",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
