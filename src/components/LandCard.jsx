@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Eye, EyeOff, Image as ImageIcon, Lock, MapPin, Pencil, Phone, Share2, Star } from 'lucide-react';
+import { Eye, EyeOff, Image as ImageIcon, Lock, MapPin, Pencil, Phone, Share2, Star, User } from 'lucide-react';
 
 export default function LandCard({ land, globalHidePrices, onView, onEdit, onShare, onToggleStar }) {
   const [localReveal, setLocalReveal] = useState(false);
@@ -117,51 +117,73 @@ export default function LandCard({ land, globalHidePrices, onView, onEdit, onSha
             <span>{land.address}</span>
           </div>
 
-          {land.contactNumber && (
-            <a
-              href={`tel:${land.contactNumber}`}
-              onClick={(e) => e.stopPropagation()}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                fontSize: '0.83rem',
-                fontWeight: 600,
-                color: 'var(--primary)',
-                textDecoration: 'none',
-              }}
-            >
-              <Phone size={14} />
-              <span>{land.contactNumber}</span>
-            </a>
-          )}
-
           {land.landmarkName && !land.landmarkImage && (
             <div style={{ fontSize: '0.8rem', color: 'var(--accent-hover)', fontWeight: 600 }}>
               Landmark: {land.landmarkName}
             </div>
           )}
 
-          <div className="private-price-box">
-            <div className="private-price-left">
-              <span className="private-label">
-                <Lock size={11} />
-                Only You See Price
-              </span>
-              <span className="private-value">
-                {land.price ? (isPriceVisible ? land.price : '• • • • • •') : 'Not set'}
-              </span>
+          <div className="private-price-box" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              <div className="private-price-left">
+                <span className="private-label">
+                  <Lock size={11} />
+                  Owner Only • Never Shared
+                </span>
+                <span className="private-value">
+                  {land.price ? (isPriceVisible ? land.price : '• • • • • •') : 'Price not set'}
+                </span>
+              </div>
+              {globalHidePrices && (
+                <button
+                  type="button"
+                  className="price-eye-btn"
+                  onClick={() => setLocalReveal((v) => !v)}
+                  aria-label={localReveal ? 'Hide owner details' : 'Reveal owner details'}
+                  title={localReveal ? 'Hide owner details' : 'Reveal owner details'}
+                >
+                  {localReveal ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              )}
             </div>
-            {land.price && globalHidePrices && (
-              <button
-                type="button"
-                className="price-eye-btn"
-                onClick={() => setLocalReveal((v) => !v)}
-                aria-label={localReveal ? 'Hide price' : 'Reveal price'}
-                title={localReveal ? 'Hide price' : 'Reveal price'}
+
+            {(land.ownerName || land.contactNumber) && (
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  gap: '6px 12px',
+                  fontSize: '0.79rem',
+                  color: '#334155',
+                  paddingTop: 5,
+                  borderTop: '1px solid rgba(203, 213, 225, 0.7)',
+                }}
               >
-                {localReveal ? <EyeOff size={16} /> : <Eye size={16} />}
-              </button>
+                {land.ownerName && (
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 600 }}>
+                    <User size={12} />
+                    {isPriceVisible ? land.ownerName : '• • • • •'}
+                  </span>
+                )}
+                {land.contactNumber && (
+                  <a
+                    href={`tel:${land.contactNumber}`}
+                    onClick={(e) => e.stopPropagation()}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 4,
+                      fontWeight: 600,
+                      color: 'var(--primary)',
+                      textDecoration: 'none',
+                    }}
+                  >
+                    <Phone size={12} />
+                    {isPriceVisible ? land.contactNumber : '• • • • • •'}
+                  </a>
+                )}
+              </div>
             )}
           </div>
 

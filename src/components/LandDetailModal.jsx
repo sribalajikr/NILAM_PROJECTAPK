@@ -10,6 +10,7 @@ import {
   Share2,
   ShieldCheck,
   Trash2,
+  User,
   X,
 } from 'lucide-react';
 
@@ -68,45 +69,87 @@ export default function LandDetailModal({
             </div>
           )}
 
-          {/* Private Owner-Only Price */}
+          {/* Private Owner-Only Details (Price, Owner Name, Contact) */}
           <div className="detail-section">
-            <div className="private-price-box" style={{ padding: '12px 14px' }}>
-              <div className="private-price-left">
-                <span className="private-label">
-                  <Lock size={12} />
-                  Private Price (Visible Only to You)
-                </span>
-                <span className="private-value" style={{ fontSize: '1.15rem' }}>
-                  {land.price ? (isPriceVisible ? land.price : '• • • • • •') : 'No price added'}
-                </span>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                {land.price && globalHidePrices && (
-                  <button
-                    type="button"
-                    className="price-eye-btn"
-                    onClick={() => setLocalReveal((v) => !v)}
+            <div
+              className="private-price-box"
+              style={{ padding: '12px 14px', flexDirection: 'column', alignItems: 'stretch', gap: 10 }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <div className="private-price-left">
+                  <span className="private-label">
+                    <Lock size={12} />
+                    Private Owner Details (Visible Only to You)
+                  </span>
+                  <span className="private-value" style={{ fontSize: '1.15rem' }}>
+                    {land.price ? (isPriceVisible ? land.price : '• • • • • •') : 'No price added'}
+                  </span>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  {globalHidePrices && (
+                    <button
+                      type="button"
+                      className="price-eye-btn"
+                      onClick={() => setLocalReveal((v) => !v)}
+                    >
+                      {localReveal ? <EyeOff size={18} /> : <Eye size={18} />}
+                    </button>
+                  )}
+                  <span
+                    style={{
+                      fontSize: '0.72rem',
+                      fontWeight: 600,
+                      color: 'var(--primary)',
+                      background: 'var(--primary-soft)',
+                      padding: '4px 8px',
+                      borderRadius: 6,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 4,
+                    }}
                   >
-                    {localReveal ? <EyeOff size={18} /> : <Eye size={18} />}
-                  </button>
-                )}
-                <span
+                    <ShieldCheck size={12} />
+                    Excluded on Share
+                  </span>
+                </div>
+              </div>
+
+              {(land.ownerName || land.contactNumber) && (
+                <div
                   style={{
-                    fontSize: '0.72rem',
-                    fontWeight: 600,
-                    color: 'var(--primary)',
-                    background: 'var(--primary-soft)',
-                    padding: '4px 8px',
-                    borderRadius: 6,
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 4,
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    gap: '8px 16px',
+                    paddingTop: 8,
+                    borderTop: '1px solid rgba(203, 213, 225, 0.8)',
+                    fontSize: '0.9rem',
+                    color: '#1E293B',
                   }}
                 >
-                  <ShieldCheck size={12} />
-                  Excluded on Share
-                </span>
-              </div>
+                  {land.ownerName && (
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 600 }}>
+                      <User size={15} color="#475569" />
+                      {isPriceVisible ? land.ownerName : '• • • • •'}
+                    </span>
+                  )}
+                  {land.contactNumber && (
+                    <a
+                      href={`tel:${land.contactNumber}`}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 6,
+                        fontWeight: 600,
+                        color: 'var(--primary)',
+                        textDecoration: 'none',
+                      }}
+                    >
+                      <Phone size={15} />
+                      {isPriceVisible ? land.contactNumber : '• • • • • •'}
+                    </a>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 
@@ -139,28 +182,6 @@ export default function LandDetailModal({
               </div>
             </div>
           </div>
-
-          {/* Contact Number */}
-          {land.contactNumber && (
-            <div className="detail-section">
-              <div className="detail-section-title">Contact Number</div>
-              <a
-                href={`tel:${land.contactNumber}`}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 8,
-                  fontSize: '0.96rem',
-                  fontWeight: 600,
-                  color: 'var(--primary)',
-                  textDecoration: 'none',
-                }}
-              >
-                <Phone size={17} />
-                <span>{land.contactNumber}</span>
-              </a>
-            </div>
-          )}
 
           {/* Landmark */}
           {(land.landmarkName || land.landmarkImage) && (

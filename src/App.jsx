@@ -74,6 +74,7 @@ export default function App() {
       return (
         (item.name || '').toLowerCase().includes(q) ||
         (item.address || '').toLowerCase().includes(q) ||
+        (item.ownerName || '').toLowerCase().includes(q) ||
         (item.contactNumber || '').toLowerCase().includes(q) ||
         (item.landmarkName || '').toLowerCase().includes(q) ||
         (item.area || '').toLowerCase().includes(q) ||

@@ -14,11 +14,6 @@ export function buildShareText(land) {
     lines.push(`🗺️ Location Map: ${land.mapsLink}`);
   }
 
-  if (land.contactNumber) {
-    lines.push('');
-    lines.push(`📞 *Contact:* ${land.contactNumber}`);
-  }
-
   if (land.landmarkName) {
     lines.push('');
     lines.push(`🚩 *Landmark:* ${land.landmarkName}`);
@@ -186,14 +181,6 @@ export async function generateSiteCardPng(land) {
   };
 
   let nextY = wrapText(land.address, 68, 615, lmImg ? 540 : 760, 30);
-
-  if (land.contactNumber) {
-    nextY += 10;
-    ctx.fillStyle = '#312E81';
-    ctx.font = 'bold 19px sans-serif';
-    ctx.fillText(`CONTACT: ${land.contactNumber}`, 68, nextY);
-    nextY += 28;
-  }
 
   if (land.landmarkName) {
     nextY += 14;

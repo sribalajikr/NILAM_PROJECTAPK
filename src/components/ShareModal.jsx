@@ -135,7 +135,7 @@ export default function ShareModal({ land, onClose }) {
         <div className="modal-body">
           <div className="share-shield-banner">
             <ShieldCheck size={18} />
-            <span>Your private price is hidden and will NOT be shared.</span>
+            <span>Owner details (name, contact &amp; price) are private and will NOT be shared.</span>
           </div>
 
           <div className="detail-section-title">Message Preview</div>

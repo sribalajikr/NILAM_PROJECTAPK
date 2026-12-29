@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Camera, ImagePlus, Lock, MapPin, Phone, Trash2, X } from 'lucide-react';
+import { Camera, ImagePlus, Lock, MapPin, Phone, Trash2, User, X } from 'lucide-react';
 import { compressImage } from '../utils/storage';
 
 export default function LandFormModal({ initialLand, userId, onClose, onSave }) {
@@ -7,6 +7,7 @@ export default function LandFormModal({ initialLand, userId, onClose, onSave }) 
 
   const [name, setName] = useState(initialLand?.name || '');
   const [address, setAddress] = useState(initialLand?.address || '');
+  const [ownerName, setOwnerName] = useState(initialLand?.ownerName || '');
   const [contactNumber, setContactNumber] = useState(initialLand?.contactNumber || '');
   const [mapsLink, setMapsLink] = useState(initialLand?.mapsLink || '');
   const [area, setArea] = useState(initialLand?.area || '');
@@ -71,6 +72,7 @@ export default function LandFormModal({ initialLand, userId, onClose, onSave }) 
         userId,
         name: name.trim(),
         address: address.trim(),
+        ownerName: ownerName.trim(),
         contactNumber: contactNumber.trim(),
         mapsLink: mapsLink.trim(),
         area: area.trim(),
@@ -176,24 +178,6 @@ export default function LandFormModal({ initialLand, userId, onClose, onSave }) 
                 onChange={(e) => setAddress(e.target.value)}
                 required
               />
-            </div>
-
-            <div className="form-group">
-              <label className="form-label" htmlFor="land-contact">
-                <span>Contact Number</span>
-                <span className="form-hint">Included when sharing site details</span>
-              </label>
-              <div className="input-wrap">
-                <Phone size={15} className="input-icon" />
-                <input
-                  id="land-contact"
-                  type="tel"
-                  className="form-input with-icon"
-                  placeholder="e.g. +91 98765 43210"
-                  value={contactNumber}
-                  onChange={(e) => setContactNumber(e.target.value)}
-                />
-              </div>
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
@@ -309,7 +293,7 @@ export default function LandFormModal({ initialLand, userId, onClose, onSave }) 
               />
             </div>
 
-            {/* Private Price */}
+            {/* Private Owner Details (Name, Contact, Price — Never Shared) */}
             <div
               className="form-group"
               style={{
@@ -319,12 +303,55 @@ export default function LandFormModal({ initialLand, userId, onClose, onSave }) 
                 border: '1px dashed #CBD5E1',
               }}
             >
-              <label className="form-label" htmlFor="land-price">
+              <div
+                className="form-label"
+                style={{ marginBottom: 12, color: 'var(--private-bg)' }}
+              >
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                   <Lock size={14} />
-                  Private Price (Owner Only)
+                  Private Owner Details (Only You See This)
                 </span>
-                <span className="form-hint">Never included when sharing</span>
+                <span className="form-hint">Never shared</span>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 10 }}>
+                <div>
+                  <label className="form-label" htmlFor="land-owner-name">
+                    Owner Name
+                  </label>
+                  <div className="input-wrap">
+                    <User size={15} className="input-icon" />
+                    <input
+                      id="land-owner-name"
+                      type="text"
+                      className="form-input with-icon"
+                      placeholder="e.g. Rajesh Menon"
+                      value={ownerName}
+                      onChange={(e) => setOwnerName(e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="form-label" htmlFor="land-contact">
+                    Contact Number
+                  </label>
+                  <div className="input-wrap">
+                    <Phone size={15} className="input-icon" />
+                    <input
+                      id="land-contact"
+                      type="tel"
+                      className="form-input with-icon"
+                      placeholder="+91 98765 43210"
+                      value={contactNumber}
+                      onChange={(e) => setContactNumber(e.target.value)}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <label className="form-label" htmlFor="land-price">
+                Private Price
               </label>
               <input
                 id="land-price"
