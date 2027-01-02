@@ -98,12 +98,39 @@ export function getSession() {
   }
 }
 
+function encodePassword(password) {
+  try {
+    const bytes = new TextEncoder().encode(password);
+    let bin = '';
+    bytes.forEach((b) => {
+      bin += String.fromCharCode(b);
+    });
+    return btoa(bin);
+  } catch {
+    return btoa(unescape(encodeURIComponent(password)));
+  }
+}
+
+function matchesPassword(user, password) {
+  if (user.passwordHash === encodePassword(password)) return true;
+  try {
+    return user.passwordHash === btoa(password);
+  } catch {
+    return false;
+  }
+}
+
 export function loginUser({ email, password, remember = true }) {
   const users = getUsers();
   const normalized = email.trim().toLowerCase();
   const user = users.find((u) => u.email === normalized);
-  if (!user || user.passwordHash !== btoa(password)) {
-    throw new Error('Invalid email or password.');
+  if (!user) {
+    throw new Error(
+      'No account found for this email on this device. Tap "Create Account" to register it, or use Demo Account.'
+    );
+  }
+  if (!matchesPassword(user, password)) {
+    throw new Error('Incorrect password for this account.');
   }
   const session = { id: user.id, name: user.name, email: user.email };
   const store = remember ? localStorage : sessionStorage;
@@ -124,7 +151,7 @@ export function registerUser({ name, email, password }) {
     id: `user-${Date.now()}`,
     name: name.trim(),
     email: normalized,
-    passwordHash: btoa(password),
+    passwordHash: encodePassword(password),
   };
   users.push(newUser);
   localStorage.setItem(USERS_KEY, JSON.stringify(users));

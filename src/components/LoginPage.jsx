@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Eye, EyeOff, Lock, Mail, MapPin, ShieldCheck, User } from 'lucide-react';
 import { loginUser, registerUser } from '../utils/storage';
 
@@ -10,16 +10,25 @@ export default function LoginPage({ onAuthSuccess }) {
   const [remember, setRemember] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+  const nameRef = useRef(null);
+  const emailRef = useRef(null);
+  const passwordRef = useRef(null);
 
   const handleSubmit = (e) => {
     e.preventDefault();
     setError('');
+    const currentName = nameRef.current ? nameRef.current.value : name;
+    const currentEmail = emailRef.current ? emailRef.current.value : email;
+    const currentPassword = passwordRef.current ? passwordRef.current.value : password;
+    if (currentName !== name) setName(currentName);
+    if (currentEmail !== email) setEmail(currentEmail);
+    if (currentPassword !== password) setPassword(currentPassword);
     try {
       if (mode === 'login') {
-        const session = loginUser({ email, password, remember });
+        const session = loginUser({ email: currentEmail, password: currentPassword, remember });
         onAuthSuccess(session);
       } else {
-        const session = registerUser({ name, email, password });
+        const session = registerUser({ name: currentName, email: currentEmail, password: currentPassword });
         onAuthSuccess(session);
       }
     } catch (err) {
@@ -92,12 +101,16 @@ export default function LoginPage({ onAuthSuccess }) {
                 <div className="input-wrap">
                   <User size={17} className="input-icon" />
                   <input
+                    ref={nameRef}
                     id="auth-name"
+                    name="name"
                     type="text"
+                    autoComplete="name"
                     className="form-input with-icon"
                     placeholder="e.g. Arun Kumar"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
+                    onInput={(e) => setName(e.target.value)}
                     required
                   />
                 </div>
@@ -111,12 +124,18 @@ export default function LoginPage({ onAuthSuccess }) {
               <div className="input-wrap">
                 <Mail size={17} className="input-icon" />
                 <input
+                  ref={emailRef}
                   id="auth-email"
+                  name="email"
                   type="email"
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  autoCorrect="off"
                   className="form-input with-icon"
                   placeholder="you@example.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
+                  onInput={(e) => setEmail(e.target.value)}
                   required
                 />
               </div>
@@ -129,12 +148,16 @@ export default function LoginPage({ onAuthSuccess }) {
               <div className="input-wrap">
                 <Lock size={17} className="input-icon" />
                 <input
+                  ref={passwordRef}
                   id="auth-password"
+                  name="password"
                   type={showPassword ? 'text' : 'password'}
+                  autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
                   className="form-input with-icon with-action"
                   placeholder="Enter your password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
+                  onInput={(e) => setPassword(e.target.value)}
                   required
                 />
                 <button
