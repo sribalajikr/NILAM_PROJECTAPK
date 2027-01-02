@@ -1,52 +1,94 @@
 import React, { useRef, useState } from 'react';
-import { Eye, EyeOff, Lock, Mail, MapPin, ShieldCheck, User } from 'lucide-react';
-import { loginUser, registerUser, resetPassword } from '../utils/storage';
+import { Eye, EyeOff, KeyRound, Lock, Mail, MapPin, ShieldCheck, User } from 'lucide-react';
+import {
+  loginDemoUser,
+  loginUser,
+  registerUser,
+  sendPasswordResetOtp,
+  verifyResetOtpAndSetPassword,
+} from '../utils/storage';
 
 export default function LoginPage({ onAuthSuccess }) {
   const [mode, setMode] = useState('login'); // 'login' | 'register' | 'reset'
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [otp, setOtp] = useState('');
+  const [otpSent, setOtpSent] = useState(false);
   const [remember, setRemember] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+  const [infoMsg, setInfoMsg] = useState('');
+  const [busy, setBusy] = useState(false);
   const nameRef = useRef(null);
   const emailRef = useRef(null);
   const passwordRef = useRef(null);
+  const otpRef = useRef(null);
 
-  const handleSubmit = (e) => {
+  const switchMode = (nextMode) => {
+    setMode(nextMode);
+    setError('');
+    setInfoMsg('');
+    setOtpSent(false);
+    setOtp('');
+  };
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    setInfoMsg('');
     const currentName = nameRef.current ? nameRef.current.value : name;
     const currentEmail = emailRef.current ? emailRef.current.value : email;
     const currentPassword = passwordRef.current ? passwordRef.current.value : password;
+    const currentOtp = otpRef.current ? otpRef.current.value : otp;
     if (currentName !== name) setName(currentName);
     if (currentEmail !== email) setEmail(currentEmail);
     if (currentPassword !== password) setPassword(currentPassword);
+    if (currentOtp !== otp) setOtp(currentOtp);
+
+    setBusy(true);
     try {
       if (mode === 'login') {
-        const session = loginUser({ email: currentEmail, password: currentPassword, remember });
+        const session = await loginUser({ email: currentEmail, password: currentPassword, remember });
         onAuthSuccess(session);
       } else if (mode === 'reset') {
-        const session = resetPassword({ email: currentEmail, newPassword: currentPassword });
-        onAuthSuccess(session);
+        if (!otpSent) {
+          await sendPasswordResetOtp(currentEmail);
+          setOtpSent(true);
+          setInfoMsg('OTP sent! Check your email inbox (or spam) for the 6-digit code.');
+        } else {
+          const session = await verifyResetOtpAndSetPassword({
+            email: currentEmail,
+            otp: currentOtp,
+            newPassword: currentPassword,
+          });
+          onAuthSuccess(session);
+        }
       } else {
-        const session = registerUser({ name: currentName, email: currentEmail, password: currentPassword });
-        onAuthSuccess(session);
+        const res = await registerUser({
+          name: currentName,
+          email: currentEmail,
+          password: currentPassword,
+        });
+        if (res.pendingConfirmation) {
+          setInfoMsg('Account created! Please check your email to confirm, then Sign In.');
+          setMode('login');
+        } else {
+          onAuthSuccess(res.session);
+        }
       }
     } catch (err) {
       setError(err.message || 'Authentication failed.');
+    } finally {
+      setBusy(false);
     }
   };
 
   const handleDemoLogin = () => {
     setError('');
+    setInfoMsg('');
     try {
-      const session = loginUser({
-        email: 'owner@nilam.app',
-        password: 'nilam123',
-        remember: true,
-      });
+      const session = loginDemoUser();
       onAuthSuccess(session);
     } catch (err) {
       setError(err.message);
@@ -74,26 +116,34 @@ export default function LoginPage({ onAuthSuccess }) {
             <button
               type="button"
               className={`auth-tab ${mode === 'login' ? 'active' : ''}`}
-              onClick={() => {
-                setMode('login');
-                setError('');
-              }}
+              onClick={() => switchMode('login')}
             >
               Sign In
             </button>
             <button
               type="button"
               className={`auth-tab ${mode === 'register' ? 'active' : ''}`}
-              onClick={() => {
-                setMode('register');
-                setError('');
-              }}
+              onClick={() => switchMode('register')}
             >
               Create Account
             </button>
           </div>
 
           {error && <div className="error-banner">{error}</div>}
+          {infoMsg && (
+            <div
+              style={{
+                fontSize: '0.84rem',
+                color: 'var(--primary)',
+                background: 'var(--primary-soft)',
+                padding: '10px 12px',
+                borderRadius: 10,
+                marginBottom: 14,
+              }}
+            >
+              {infoMsg}
+            </div>
+          )}
 
           <form onSubmit={handleSubmit} noValidate>
             {mode === 'register' && (
@@ -144,35 +194,64 @@ export default function LoginPage({ onAuthSuccess }) {
               </div>
             </div>
 
-            <div className="form-group">
-              <label className="form-label" htmlFor="auth-password">
-                {mode === 'reset' ? 'New Password' : 'Password'}
-              </label>
-              <div className="input-wrap">
-                <Lock size={17} className="input-icon" />
-                <input
-                  ref={passwordRef}
-                  id="auth-password"
-                  name="password"
-                  type={showPassword ? 'text' : 'password'}
-                  autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-                  className="form-input with-icon with-action"
-                  placeholder={mode === 'reset' ? 'Enter a new password (min 4 chars)' : 'Enter your password'}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  onInput={(e) => setPassword(e.target.value)}
-                  required
-                />
-                <button
-                  type="button"
-                  className="input-action-btn"
-                  onClick={() => setShowPassword((v) => !v)}
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                >
-                  {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
-                </button>
+            {mode === 'reset' && otpSent && (
+              <div className="form-group">
+                <label className="form-label" htmlFor="auth-otp">
+                  Email OTP Code
+                </label>
+                <div className="input-wrap">
+                  <KeyRound size={17} className="input-icon" />
+                  <input
+                    ref={otpRef}
+                    id="auth-otp"
+                    name="otp"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    className="form-input with-icon"
+                    placeholder="Enter 6-digit OTP from email"
+                    value={otp}
+                    onChange={(e) => setOtp(e.target.value)}
+                    onInput={(e) => setOtp(e.target.value)}
+                    required
+                  />
+                </div>
               </div>
-            </div>
+            )}
+
+            {(mode !== 'reset' || otpSent) && (
+              <div className="form-group">
+                <label className="form-label" htmlFor="auth-password">
+                  {mode === 'reset' ? 'New Password' : 'Password'}
+                </label>
+                <div className="input-wrap">
+                  <Lock size={17} className="input-icon" />
+                  <input
+                    ref={passwordRef}
+                    id="auth-password"
+                    name="password"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                    className="form-input with-icon with-action"
+                    placeholder={
+                      mode === 'reset' ? 'Enter a new password (min 6 chars)' : 'Enter your password'
+                    }
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    onInput={(e) => setPassword(e.target.value)}
+                    required
+                  />
+                  <button
+                    type="button"
+                    className="input-action-btn"
+                    onClick={() => setShowPassword((v) => !v)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                  </button>
+                </div>
+              </div>
+            )}
 
             {mode === 'login' && (
               <div
@@ -196,10 +275,7 @@ export default function LoginPage({ onAuthSuccess }) {
                 </label>
                 <button
                   type="button"
-                  onClick={() => {
-                    setMode('reset');
-                    setError('');
-                  }}
+                  onClick={() => switchMode('reset')}
                   style={{
                     background: 'none',
                     border: 'none',
@@ -215,11 +291,71 @@ export default function LoginPage({ onAuthSuccess }) {
               </div>
             )}
 
-            <button type="submit" className="btn btn-primary btn-full">
-              {mode === 'login'
+            {mode === 'reset' && (
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  marginBottom: 14,
+                  fontSize: '0.84rem',
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={() => switchMode('login')}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    color: 'var(--text-muted)',
+                    cursor: 'pointer',
+                    padding: 0,
+                    fontSize: '0.84rem',
+                  }}
+                >
+                  ← Back to Sign In
+                </button>
+                {otpSent && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={async () => {
+                      setError('');
+                      setBusy(true);
+                      try {
+                        await sendPasswordResetOtp(emailRef.current?.value || email);
+                        setInfoMsg('New OTP sent! Check your email.');
+                      } catch (err) {
+                        setError(err.message || 'Could not resend OTP.');
+                      } finally {
+                        setBusy(false);
+                      }
+                    }}
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      color: 'var(--primary)',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      padding: 0,
+                      fontSize: '0.84rem',
+                    }}
+                  >
+                    Resend OTP
+                  </button>
+                )}
+              </div>
+            )}
+
+            <button type="submit" className="btn btn-primary btn-full" disabled={busy}>
+              {busy
+                ? 'Please wait...'
+                : mode === 'login'
                 ? 'Sign In to Nilam'
                 : mode === 'reset'
-                ? 'Reset Password & Sign In'
+                ? otpSent
+                  ? 'Verify OTP & Reset Password'
+                  : 'Send OTP to Email'
                 : 'Create My Nilam Vault'}
             </button>
           </form>

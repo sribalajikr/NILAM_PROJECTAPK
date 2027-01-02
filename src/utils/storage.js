@@ -1,4 +1,6 @@
-// IndexedDB + LocalStorage persistence for Nilam
+import { supabase } from './supabase';
+
+// IndexedDB + LocalStorage + Supabase Cloud persistence for Nilam
 
 const DB_NAME = 'nilam_vault_db';
 const DB_VERSION = 1;
@@ -120,71 +122,241 @@ function matchesPassword(user, password) {
   }
 }
 
-export function loginUser({ email, password, remember = true }) {
-  const users = getUsers();
-  const normalized = email.trim().toLowerCase();
-  const user = users.find((u) => u.email === normalized);
-  if (!user) {
-    throw new Error(
-      'No account found for this email on this device. Tap "Create Account" to register it, or use Demo Account.'
-    );
-  }
-  if (!matchesPassword(user, password)) {
-    throw new Error('Incorrect password for this account.');
-  }
-  const session = { id: user.id, name: user.name, email: user.email };
+function toAppSession(supaUser) {
+  if (!supaUser) return null;
+  return {
+    id: supaUser.id,
+    name: supaUser.user_metadata?.name || supaUser.email?.split('@')[0] || 'Nilam User',
+    email: supaUser.email,
+  };
+}
+
+function saveLocalSession(session, remember = true) {
+  if (!session) return;
+  localStorage.removeItem(SESSION_KEY);
+  sessionStorage.removeItem(SESSION_KEY);
   const store = remember ? localStorage : sessionStorage;
   store.setItem(SESSION_KEY, JSON.stringify(session));
+}
+
+export async function refreshCloudSession() {
+  try {
+    const { data } = await supabase.auth.getSession();
+    if (data?.session?.user) {
+      const session = toAppSession(data.session.user);
+      saveLocalSession(session, true);
+      return session;
+    }
+  } catch {
+    // ignore offline errors
+  }
+  return getSession();
+}
+
+export function loginDemoUser() {
+  const users = getUsers();
+  const demo = users.find((u) => u.email === 'owner@nilam.app');
+  const session = {
+    id: demo?.id || 'demo-owner',
+    name: demo?.name || 'Nilam Owner',
+    email: 'owner@nilam.app',
+  };
+  saveLocalSession(session, true);
   return session;
 }
 
-export function registerUser({ name, email, password }) {
-  const users = getUsers();
+export async function loginUser({ email, password, remember = true }) {
+  const normalized = email.trim().toLowerCase();
+  if (!normalized.includes('@')) throw new Error('Please enter a valid email.');
+  if (!password) throw new Error('Please enter your password.');
+
+  if (normalized === 'owner@nilam.app') {
+    const users = getUsers();
+    const user = users.find((u) => u.email === normalized);
+    if (!user || !matchesPassword(user, password)) {
+      throw new Error('Incorrect password for demo account.');
+    }
+    const session = { id: user.id, name: user.name, email: user.email };
+    saveLocalSession(session, remember);
+    return session;
+  }
+
+  const { data, error } = await supabase.auth.signInWithPassword({
+    email: normalized,
+    password,
+  });
+
+  if (error) {
+    const msg = error.message || 'Sign in failed.';
+    if (msg.toLowerCase().includes('email not confirmed')) {
+      throw new Error('Email not confirmed yet. Please check your inbox for the confirmation email.');
+    }
+    if (msg.toLowerCase().includes('invalid login credentials')) {
+      throw new Error('Invalid email or password. Use "Forgot password?" to reset via Email OTP.');
+    }
+    throw new Error(msg);
+  }
+
+  const session = toAppSession(data.user);
+  saveLocalSession(session, remember);
+  return session;
+}
+
+export async function registerUser({ name, email, password }) {
   const normalized = email.trim().toLowerCase();
   if (!name.trim()) throw new Error('Please enter your name.');
   if (!normalized.includes('@')) throw new Error('Please enter a valid email.');
-  if (password.length < 4) throw new Error('Password must be at least 4 characters.');
-  if (users.some((u) => u.email === normalized)) {
-    throw new Error('An account with this email already exists.');
-  }
-  const newUser = {
-    id: `user-${Date.now()}`,
-    name: name.trim(),
+  if (password.length < 6) throw new Error('Password must be at least 6 characters.');
+
+  const { data, error } = await supabase.auth.signUp({
     email: normalized,
-    passwordHash: encodePassword(password),
-  };
-  users.push(newUser);
-  localStorage.setItem(USERS_KEY, JSON.stringify(users));
-  const session = { id: newUser.id, name: newUser.name, email: newUser.email };
-  localStorage.setItem(SESSION_KEY, JSON.stringify(session));
-  return session;
+    password,
+    options: {
+      data: { name: name.trim() },
+    },
+  });
+
+  if (error) {
+    throw new Error(error.message || 'Could not create account.');
+  }
+
+  if (!data.session) {
+    return { pendingConfirmation: true, email: normalized };
+  }
+
+  const session = toAppSession(data.user);
+  saveLocalSession(session, true);
+  return { pendingConfirmation: false, session };
 }
 
-export function resetPassword({ email, newPassword }) {
-  const users = getUsers();
+export async function sendPasswordResetOtp(email) {
   const normalized = email.trim().toLowerCase();
   if (!normalized.includes('@')) throw new Error('Please enter a valid email.');
-  if (!newPassword || newPassword.length < 4) {
-    throw new Error('New password must be at least 4 characters.');
+
+  const { error } = await supabase.auth.resetPasswordForEmail(normalized);
+  if (error) {
+    throw new Error(error.message || 'Could not send OTP email.');
   }
-  const idx = users.findIndex((u) => u.email === normalized);
-  if (idx === -1) {
-    throw new Error('No account found for this email on this device.');
+  return true;
+}
+
+export async function verifyResetOtpAndSetPassword({ email, otp, newPassword }) {
+  const normalized = email.trim().toLowerCase();
+  const token = (otp || '').trim();
+  if (!normalized.includes('@')) throw new Error('Please enter a valid email.');
+  if (!token) throw new Error('Please enter the OTP code from your email.');
+  if (!newPassword || newPassword.length < 6) {
+    throw new Error('New password must be at least 6 characters.');
   }
-  users[idx] = { ...users[idx], passwordHash: encodePassword(newPassword) };
-  localStorage.setItem(USERS_KEY, JSON.stringify(users));
-  const session = { id: users[idx].id, name: users[idx].name, email: users[idx].email };
-  localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+
+  const { data, error } = await supabase.auth.verifyOtp({
+    email: normalized,
+    token,
+    type: 'recovery',
+  });
+
+  if (error) {
+    throw new Error(error.message || 'Invalid or expired OTP code.');
+  }
+
+  const { data: updated, error: updateErr } = await supabase.auth.updateUser({
+    password: newPassword,
+  });
+
+  if (updateErr) {
+    throw new Error(updateErr.message || 'Could not update password.');
+  }
+
+  const session = toAppSession(updated?.user || data?.user);
+  saveLocalSession(session, true);
   return session;
 }
 
-export function logoutUser() {
+export async function logoutUser() {
   localStorage.removeItem(SESSION_KEY);
   sessionStorage.removeItem(SESSION_KEY);
+  try {
+    await supabase.auth.signOut();
+  } catch {
+    // ignore offline signOut
+  }
+}
+
+function mapRowToLand(row) {
+  return {
+    id: row.id,
+    userId: row.user_id,
+    name: row.name || '',
+    address: row.address || '',
+    ownerName: row.owner_name || '',
+    contactNumber: row.contact_number || '',
+    mapsLink: row.maps_link || '',
+    area: row.area || '',
+    status: row.status || 'Available',
+    starred: Boolean(row.starred),
+    price: row.price || '',
+    landmarkName: row.landmark_name || '',
+    landmarkImage: row.landmark_image || '',
+    images: Array.isArray(row.images) ? row.images : [],
+    notes: row.notes || '',
+    createdAt: row.created_at || Date.now(),
+    updatedAt: row.updated_at || Date.now(),
+  };
+}
+
+function mapLandToRow(land) {
+  return {
+    id: land.id,
+    user_id: land.userId,
+    name: land.name || '',
+    address: land.address || '',
+    owner_name: land.ownerName || '',
+    contact_number: land.contactNumber || '',
+    maps_link: land.mapsLink || '',
+    area: land.area || '',
+    status: land.status || 'Available',
+    starred: Boolean(land.starred),
+    price: land.price || '',
+    landmark_name: land.landmarkName || '',
+    landmark_image: land.landmarkImage || '',
+    images: Array.isArray(land.images) ? land.images : [],
+    notes: land.notes || '',
+    created_at: land.createdAt || Date.now(),
+    updated_at: land.updatedAt || Date.now(),
+  };
+}
+
+async function putLandLocal(land) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_LANDS, 'readwrite');
+    tx.objectStore(STORE_LANDS).put(land);
+    tx.oncomplete = () => resolve(land);
+    tx.onerror = () => reject(tx.error);
+  });
 }
 
 // --- Land CRUD ---
 export async function getLandsForUser(userId) {
+  if (userId && userId !== 'demo-owner') {
+    try {
+      const { data, error } = await supabase
+        .from('lands')
+        .select('*')
+        .eq('user_id', userId)
+        .order('created_at', { ascending: false });
+      if (!error && Array.isArray(data)) {
+        const mapped = data.map(mapRowToLand);
+        for (const item of mapped) {
+          await putLandLocal(item);
+        }
+        return mapped;
+      }
+    } catch {
+      // Fallback to local IndexedDB when offline or table not yet created
+    }
+  }
+
   const db = await openDB();
   const lands = await new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_LANDS, 'readonly');
@@ -266,21 +438,29 @@ export async function getLandsForUser(userId) {
 }
 
 export async function saveLand(land) {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE_LANDS, 'readwrite');
-    tx.objectStore(STORE_LANDS).put(land);
-    tx.oncomplete = () => resolve(land);
-    tx.onerror = () => reject(tx.error);
-  });
+  await putLandLocal(land);
+  if (land.userId && land.userId !== 'demo-owner') {
+    try {
+      await supabase.from('lands').upsert(mapLandToRow(land), { onConflict: 'id' });
+    } catch {
+      // Keep local copy if offline or cloud table not created yet
+    }
+  }
+  return land;
 }
 
 export async function deleteLand(id) {
   const db = await openDB();
-  return new Promise((resolve, reject) => {
+  await new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_LANDS, 'readwrite');
     tx.objectStore(STORE_LANDS).delete(id);
     tx.oncomplete = () => resolve(true);
     tx.onerror = () => reject(tx.error);
   });
+  try {
+    await supabase.from('lands').delete().eq('id', id);
+  } catch {
+    // ignore offline delete error
+  }
+  return true;
 }
