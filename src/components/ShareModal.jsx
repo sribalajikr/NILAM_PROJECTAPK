@@ -11,9 +11,10 @@ import {
 } from 'lucide-react';
 import {
   buildShareText,
-  generateSiteCardPng,
   getShareFiles,
   nativeShareLand,
+  saveFilesToDevice,
+  shareOrSaveSiteCard,
 } from '../utils/share';
 
 export default function ShareModal({ land, onClose }) {
@@ -53,6 +54,13 @@ export default function ShareModal({ land, onClose }) {
     window.open(url, '_blank', 'noopener,noreferrer');
   };
 
+  const isCancelError = (err) => {
+    if (!err) return false;
+    if (err.name === 'AbortError') return true;
+    const msg = String(err.message || err).toLowerCase();
+    return msg.includes('cancel') || msg.includes('abort');
+  };
+
   const handleNativeShare = async () => {
     setStatusMsg('');
     setBusy(true);
@@ -60,16 +68,16 @@ export default function ShareModal({ land, onClose }) {
       const res = await nativeShareLand(land, selectedLandImgs, includeLandmark);
       if (!res.supported) {
         setStatusMsg(
-          'Your current browser link (non-HTTPS) blocks direct file sharing. Tap "Save All Photos" or "Download Site Card" below, then attach in WhatsApp!'
+          'Your current browser link (non-HTTPS) blocks direct file sharing. Tap "Save Selected Photos" or "Site Brochure Card" below, then attach in WhatsApp!'
         );
       } else if (!res.withFiles && selectedCount > 0) {
         setStatusMsg(
-          'Text shared! This browser did not allow attaching files directly—use "Save All Photos" to attach images.'
+          'Text shared! This browser did not allow attaching files directly—use "Save Selected Photos" to attach images.'
         );
       }
     } catch (err) {
-      if (err.name !== 'AbortError') {
-        setStatusMsg('Share cancelled or blocked. Use "Save All Photos" + "WhatsApp Text" below.');
+      if (!isCancelError(err)) {
+        setStatusMsg('Share failed or blocked. Use "Save Selected Photos" + "WhatsApp Text" below.');
       }
     } finally {
       setBusy(false);
@@ -77,45 +85,36 @@ export default function ShareModal({ land, onClose }) {
   };
 
   const handleDownloadImages = async () => {
+    setStatusMsg('');
     setBusy(true);
     try {
       const files = await getShareFiles(land, selectedLandImgs, includeLandmark);
-      files.forEach((file) => {
-        const url = URL.createObjectURL(file);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = file.name;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        setTimeout(() => URL.revokeObjectURL(url), 1500);
-      });
-      setStatusMsg(`Saved ${files.length} JPEG photo(s) ready to send on WhatsApp!`);
+      if (files.length === 0) {
+        setStatusMsg('No photos available to save.');
+        return;
+      }
+      const res = await saveFilesToDevice(files);
+      setStatusMsg(
+        `Saved ${res.count} JPEG photo(s) to ${res.location}, ready to attach on WhatsApp!`
+      );
+    } catch {
+      setStatusMsg('Could not save photos. Please try "Share Photos + Details" instead.');
     } finally {
       setBusy(false);
     }
   };
 
   const handleDownloadSiteCard = async () => {
+    setStatusMsg('');
     setBusy(true);
     try {
-      const cardFile = await generateSiteCardPng(land);
-      if (navigator.share && navigator.canShare && navigator.canShare({ files: [cardFile] })) {
-        await navigator.share({
-          title: land.name,
-          text: shareText,
-          files: [cardFile],
-        });
-      } else {
-        const url = URL.createObjectURL(cardFile);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = cardFile.name;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        setTimeout(() => URL.revokeObjectURL(url), 1500);
+      const res = await shareOrSaveSiteCard(land);
+      if (res.saved) {
         setStatusMsg('Site Card image saved! You can send this single image + details on WhatsApp.');
+      }
+    } catch (err) {
+      if (!isCancelError(err)) {
+        setStatusMsg('Could not share Site Card. Please try "Save Selected Photos" below.');
       }
     } finally {
       setBusy(false);

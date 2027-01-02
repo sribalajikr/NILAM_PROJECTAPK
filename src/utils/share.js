@@ -1,3 +1,7 @@
+import { Capacitor } from '@capacitor/core';
+import { Directory, Filesystem } from '@capacitor/filesystem';
+import { Share } from '@capacitor/share';
+
 // Share utilities for Nilam — strictly excludes private owner price!
 
 export function buildShareText(land) {
@@ -82,12 +86,92 @@ export async function getShareFiles(land, selectedIndices = null, includeLandmar
   return files;
 }
 
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === 'string' ? reader.result : '';
+      const commaIdx = result.indexOf(',');
+      resolve(commaIdx >= 0 ? result.slice(commaIdx + 1) : result);
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+async function writeFilesToCache(files) {
+  const uris = [];
+  const batchId = Date.now();
+  for (let i = 0; i < files.length; i++) {
+    const file = files[i];
+    const base64 = await fileToBase64(file);
+    const res = await Filesystem.writeFile({
+      path: `nilam-share/${batchId}_${i}_${file.name}`,
+      data: base64,
+      directory: Directory.Cache,
+      recursive: true,
+    });
+    uris.push(res.uri);
+  }
+  return uris;
+}
+
+export async function saveFilesToDevice(files) {
+  if (Capacitor.isNativePlatform()) {
+    const savedNames = [];
+    for (const file of files) {
+      const base64 = await fileToBase64(file);
+      await Filesystem.writeFile({
+        path: `Nilam/${Date.now()}_${file.name}`,
+        data: base64,
+        directory: Directory.Documents,
+        recursive: true,
+      });
+      savedNames.push(file.name);
+    }
+    return { count: savedNames.length, location: 'Documents/Nilam' };
+  }
+
+  files.forEach((file) => {
+    const url = URL.createObjectURL(file);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = file.name;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  });
+  return { count: files.length, location: 'Downloads' };
+}
+
 export async function nativeShareLand(land, selectedIndices = null, includeLandmark = true) {
+  const text = buildShareText(land);
+  const files = await getShareFiles(land, selectedIndices, includeLandmark);
+
+  if (Capacitor.isNativePlatform()) {
+    if (files.length > 0) {
+      const uris = await writeFilesToCache(files);
+      await Share.share({
+        title: land.name,
+        text,
+        files: uris,
+        dialogTitle: 'Share Site Details & Photos',
+      });
+      return { supported: true, withFiles: true, fileCount: files.length };
+    }
+
+    await Share.share({
+      title: land.name,
+      text,
+      dialogTitle: 'Share Site Details',
+    });
+    return { supported: true, withFiles: false, fileCount: 0 };
+  }
+
   if (!navigator.share) {
     return { supported: false, reason: 'unavailable' };
   }
-  const text = buildShareText(land);
-  const files = await getShareFiles(land, selectedIndices, includeLandmark);
 
   if (files.length > 0 && navigator.canShare && navigator.canShare({ files })) {
     await navigator.share({
@@ -104,6 +188,34 @@ export async function nativeShareLand(land, selectedIndices = null, includeLandm
     text,
   });
   return { supported: true, withFiles: false, fileCount: 0 };
+}
+
+export async function shareOrSaveSiteCard(land) {
+  const cardFile = await generateSiteCardPng(land);
+  const text = buildShareText(land);
+
+  if (Capacitor.isNativePlatform()) {
+    const uris = await writeFilesToCache([cardFile]);
+    await Share.share({
+      title: land.name,
+      text,
+      files: uris,
+      dialogTitle: 'Share Site Brochure Card',
+    });
+    return { shared: true };
+  }
+
+  if (navigator.share && navigator.canShare && navigator.canShare({ files: [cardFile] })) {
+    await navigator.share({
+      title: land.name,
+      text,
+      files: [cardFile],
+    });
+    return { shared: true };
+  }
+
+  await saveFilesToDevice([cardFile]);
+  return { shared: false, saved: true };
 }
 
 // Generate a single clean Site Brochure PNG (Land Photo + Landmark Photo + Details, NO PRICE)
