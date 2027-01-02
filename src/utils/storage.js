@@ -160,6 +160,24 @@ export function registerUser({ name, email, password }) {
   return session;
 }
 
+export function resetPassword({ email, newPassword }) {
+  const users = getUsers();
+  const normalized = email.trim().toLowerCase();
+  if (!normalized.includes('@')) throw new Error('Please enter a valid email.');
+  if (!newPassword || newPassword.length < 4) {
+    throw new Error('New password must be at least 4 characters.');
+  }
+  const idx = users.findIndex((u) => u.email === normalized);
+  if (idx === -1) {
+    throw new Error('No account found for this email on this device.');
+  }
+  users[idx] = { ...users[idx], passwordHash: encodePassword(newPassword) };
+  localStorage.setItem(USERS_KEY, JSON.stringify(users));
+  const session = { id: users[idx].id, name: users[idx].name, email: users[idx].email };
+  localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+  return session;
+}
+
 export function logoutUser() {
   localStorage.removeItem(SESSION_KEY);
   sessionStorage.removeItem(SESSION_KEY);

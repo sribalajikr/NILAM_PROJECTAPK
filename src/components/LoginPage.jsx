@@ -1,9 +1,9 @@
 import React, { useRef, useState } from 'react';
 import { Eye, EyeOff, Lock, Mail, MapPin, ShieldCheck, User } from 'lucide-react';
-import { loginUser, registerUser } from '../utils/storage';
+import { loginUser, registerUser, resetPassword } from '../utils/storage';
 
 export default function LoginPage({ onAuthSuccess }) {
-  const [mode, setMode] = useState('login'); // 'login' | 'register'
+  const [mode, setMode] = useState('login'); // 'login' | 'register' | 'reset'
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -26,6 +26,9 @@ export default function LoginPage({ onAuthSuccess }) {
     try {
       if (mode === 'login') {
         const session = loginUser({ email: currentEmail, password: currentPassword, remember });
+        onAuthSuccess(session);
+      } else if (mode === 'reset') {
+        const session = resetPassword({ email: currentEmail, newPassword: currentPassword });
         onAuthSuccess(session);
       } else {
         const session = registerUser({ name: currentName, email: currentEmail, password: currentPassword });
@@ -92,7 +95,7 @@ export default function LoginPage({ onAuthSuccess }) {
 
           {error && <div className="error-banner">{error}</div>}
 
-          <form onSubmit={handleSubmit}>
+          <form onSubmit={handleSubmit} noValidate>
             {mode === 'register' && (
               <div className="form-group">
                 <label className="form-label" htmlFor="auth-name">
@@ -143,7 +146,7 @@ export default function LoginPage({ onAuthSuccess }) {
 
             <div className="form-group">
               <label className="form-label" htmlFor="auth-password">
-                Password
+                {mode === 'reset' ? 'New Password' : 'Password'}
               </label>
               <div className="input-wrap">
                 <Lock size={17} className="input-icon" />
@@ -154,7 +157,7 @@ export default function LoginPage({ onAuthSuccess }) {
                   type={showPassword ? 'text' : 'password'}
                   autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
                   className="form-input with-icon with-action"
-                  placeholder="Enter your password"
+                  placeholder={mode === 'reset' ? 'Enter a new password (min 4 chars)' : 'Enter your password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   onInput={(e) => setPassword(e.target.value)}
@@ -191,11 +194,33 @@ export default function LoginPage({ onAuthSuccess }) {
                   />
                   Keep me signed in
                 </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('reset');
+                    setError('');
+                  }}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    color: 'var(--primary)',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    padding: 0,
+                    fontSize: '0.84rem',
+                  }}
+                >
+                  Forgot password?
+                </button>
               </div>
             )}
 
             <button type="submit" className="btn btn-primary btn-full">
-              {mode === 'login' ? 'Sign In to Nilam' : 'Create My Nilam Vault'}
+              {mode === 'login'
+                ? 'Sign In to Nilam'
+                : mode === 'reset'
+                ? 'Reset Password & Sign In'
+                : 'Create My Nilam Vault'}
             </button>
           </form>
 
